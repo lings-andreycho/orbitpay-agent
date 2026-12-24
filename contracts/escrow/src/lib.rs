@@ -1,8 +1,10 @@
 #![no_std]
 // OrbitPay escrow/metering contract (Soroban).
-// STATUS: source included, NOT yet deployed — build env had no Rust/Stellar CLI.
-// The running demo settles per-call payments directly on Stellar testnet via Horizon;
-// this contract is the escrow upgrade path (deposit once, meter many calls).
+// STATUS: deployed on Stellar testnet:
+//   CDCLHG5Z7CY46RLOSTLIOSTXLS2LHW4U6MTHNYZS6V6VI7M5QX5QHEBD
+// Smoke-tested: deposit 1 XLM, charge 0.1 XLM, balance 0.9 XLM (see README).
+// The HTTP demo settles per-call payments directly via Horizon;
+// this contract is the deposit-once/meter-many path.
 use soroban_sdk::{contract, contractimpl, token, Address, Env};
 
 #[contract]
