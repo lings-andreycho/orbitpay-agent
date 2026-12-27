@@ -23,6 +23,10 @@ on-chain transaction hash anyone can verify.
 4. Server verifies on Horizon: memo matches, payment op pays provider ≥ price, tx not reused → **200** + result.
 5. Dashboard at `/` lists paid calls with explorer links.
 
+An optional escrow mode (`paymentMode: "escrow"`) instead binds the 402 challenge to an
+agent deposit in the Soroban escrow contract and verifies the `charge` proof on retry;
+see the honest-status section below for what is and is not finished there.
+
 ## How to run
 Prerequisite: Node.js 18+. No API keys, no env vars to set — first run creates two
 testnet accounts, funds them via Friendbot, and stores keys in `.env.local` (gitignored).
@@ -38,15 +42,19 @@ That one command starts the server, runs the agent through the full
 ## What is finished / what is mocked
 - ✅ Working: 402 challenge, real testnet payment, Horizon verification (memo + amount + replay guard), agent client, dashboard.
 - ✅ Soroban escrow contract deployed on testnet (contract ID above): `deposit` / `charge` / `balance` smoke-tested with native XLM (deposit-once/meter-many path). Rebuild with `stellar contract build` in `contracts/`, redeploy + smoke-test with `STELLAR_SECRET=S... node scripts/deploy-escrow.mjs` (funded testnet account).
-- 🟡 Simple by design: sample quote API returns a fixed sample price; price is a constant (0.1 XLM/call); history is in-memory; the HTTP demo still settles per call via Horizon, escrow metering is not yet wired into the middleware.
-- ❌ Not yet: mainnet, x402/MPP wire compatibility, rate limiting, security audit.
+- 🟡 Escrow wiring (optional, mock-tested): the middleware can run in an explicit `paymentMode: "escrow"` where the 402 challenge binds agent + provider + token + amount and a paid retry is checked through `EscrowChargeVerifier` (`src/escrow.js`), with replay/payer-mismatch guards. This path is covered by mock tests only (`npm test`); the real Soroban RPC/Horizon transaction decoder (`fetchTx`) is **not yet implemented**, so escrow mode is not yet verified end-to-end against live chain data. The default HTTP demo still settles per call via Horizon.
+- ⚠️ `x-payment-payer` is not authentication: in escrow mode the first request carries this header so the challenge can bind the agent, but it is a claimed identity, not a signed authorization. The escrow `charge` only requires provider auth, so this suits a trusted-provider testnet demo; production would need signed agent authorization or a provider-bound deposit/allowance.
+- 🟡 Simple by design: sample quote API returns a fixed sample price; price is a constant (0.1 XLM/call); history is in-memory.
+- ❌ Not yet: real escrow `fetchTx` decoder, mainnet, x402/MPP wire compatibility, rate limiting, security audit.
 - Testnet assets have no monetary value.
 
 ## Tech stack
 Node.js (no framework), `@stellar/stellar-sdk`, Horizon testnet, Friendbot. Soroban/Rust escrow contract in `contracts/` (soroban-sdk 30, built with Stellar CLI 30.1.0).
 
 ## Repository layout
-- `src/server.js` — paid API + 402 middleware + dashboard
+- `src/server.js` — paid API + 402 middleware (Horizon default, optional escrow mode) + dashboard
+- `src/escrow.js` — escrow charge verifier adapter (mock-tested; real `fetchTx` decoder pending)
+- `test/` — escrow adapter + wiring tests (`npm test`, all mock, no network/keys)
 - `src/agent.js` — autonomous agent client (call → pay → retry)
 - `src/stellar.js` — testnet accounts, payment, verification
 - `src/demo.js` — one-command demo
